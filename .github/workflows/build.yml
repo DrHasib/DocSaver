@@ -5,7 +5,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o DocSaver.zip
+      - run: |
+          unzip -o DocSaver.zip
+          echo >> gradle.properties
+          echo "android.useAndroidX=true" >> gradle.properties
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -13,7 +16,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: gradle assembleDebug --no-daemon
+      - run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee log.txt || {
+            msg=$(grep -A8 -E '^e: |What went wrong' log.txt | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$msg"
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: DocSaver-apk
